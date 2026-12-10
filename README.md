@@ -1,7 +1,7 @@
 # NeuroSignal
 
 **Mohammed Haque · CS 383 Data Science and Machine Learning · York College**  
-**Public demo** — awaiting deployment to Streamlit Community Cloud.
+[**Open the live NeuroSignal app**](https://neurosignal-capstone.streamlit.app/) · [View the final notebook](haque_capstone_baseline.ipynb)
 
 NeuroSignal classifies a research blood sample into one of the AddNeuroMed study’s recorded groups, Alzheimer’s disease (AD) or control. The inputs are the normalized activities of 200 laboratory probes. The app loads the saved classifier and its scaler at startup. Educational project. Do not use these results for medical decisions. [Original public data at NCBI GEO](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE63060)
 
@@ -21,12 +21,9 @@ Extract the package. Open PowerShell in the folder containing app.py and run the
 
 Open the local address printed in the terminal. On macOS or Linux, create the environment with python3.12 and use .venv/bin/python to install the requirements and run Streamlit.
 
-## Publish it yourself
+## Deployment
 
-1. Create a public GitHub repository or open your existing capstone repository. Upload the **extracted files** at the top level and commit them to your chosen branch. Include app.py, samples.py, neurosignal_model.joblib, example_samples.csv, requirements.txt, requirements-notebook.txt, the notebook and this README. The included .gitignore allows this specific fitted model. The .streamlit folder only sets the theme.
-2. Sign in to [Streamlit Community Cloud](https://share.streamlit.io/). Choose **Create app** and **Yup, I have an app**. Use **OGProgram/neurosignal-capstone**, the **streamlit-deploy** branch and **app.py** as the entry point. The main branch keeps the original course checkpoint.
-3. Under **Advanced settings**, choose **Python 3.12**, then deploy. In a signed-out or private browser window, open the resulting URL, try the two example checks above, then change a value under **Edit a reading** and press **Predict**.
-4. Add the working public URL near the top of this README and in the notebook’s final section. Submit the public app URL and repository URL. [Official deployment instructions](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)
+Streamlit Community Cloud serves the app from the **streamlit-deploy** branch of **OGProgram/neurosignal-capstone**. The entry point is **app.py** and the runtime is **Python 3.12**. The app loads the fitted model and its preprocessing. You can try the public examples without signing in. [Official Streamlit deployment guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)
 
 ## Reproduce the eight-step notebook
 
