@@ -44,3 +44,5 @@ The study file has 329 blood samples and 38,323 probes. The binary question uses
 | Control recall | 0.0% | 66.7% | 61.9% |
 
 The selected model found 25 of 29 AD samples and flagged 8 of 21 controls. Each logistic model identified 25 AD samples. The initial model correctly recognized one additional control. These results concern one European study measured and processed together. Independent validation is needed before applying the approach to a different population.
+
+AI was used for generating code however the code was reviewed by me.
