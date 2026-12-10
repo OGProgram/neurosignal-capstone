@@ -3,3 +3,5 @@ scikit-learn==1.8.0
 pandas==2.2.3
 numpy==2.3.5
 joblib==1.5.3
+
+# AI was used for generating code however the code was reviewed by me.
