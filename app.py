@@ -114,3 +114,5 @@ with st.expander("How the model was tested"):
         st.dataframe(table.rename_axis("Measure").reset_index(), hide_index=True, width="stretch",
                      column_config={col: st.column_config.NumberColumn(format="%.3f") for col in table})
     st.markdown(f"[Original study and data at NCBI GEO]({GEO_URL})")
+
+st.caption("AI was used for generating code however the code was reviewed by me.")
