@@ -17,3 +17,5 @@ Five-fold validation on 199 training samples compared nine logistic regression s
 - **Run the app locally.** [Open the deployment branch](https://github.com/OGProgram/neurosignal-capstone/tree/streamlit-deploy) for `app.py`, the fitted model, the example CSV and local installation instructions.
 
 The earlier course checkpoint is preserved in Git history.
+
+AI was used for generating code however the code was reviewed by me.
