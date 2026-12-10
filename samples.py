@@ -1,4 +1,5 @@
 """Read a measurement CSV and apply the fitted NeuroSignal model."""
+# AI was used for generating code however the code was reviewed by me.
 
 import csv
 from io import BytesIO, TextIOWrapper
