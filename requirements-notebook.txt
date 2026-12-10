@@ -5,3 +5,5 @@ nbformat>=5.10,<6
 nbclient>=0.10,<1
 ipykernel>=6,<8
 jupyterlab>=4,<5
+
+# AI was used for generating code however the code was reviewed by me.
