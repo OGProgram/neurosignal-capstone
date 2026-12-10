@@ -1,22 +1,19 @@
-# NeuroSignal capstone baseline
+# NeuroSignal
 
-Mohammed Haque · CS 383 Data Science and Machine Learning
+**Mohammed Haque · CS 383 Data Science and Machine Learning · York College**
 
-Can measurements of gene activity in blood distinguish samples labeled Alzheimer’s disease from controls in the AddNeuroMed study? The notebook starts with the public laboratory file and ends with a comparison of two models. [Open the notebook](haque_capstone_baseline.ipynb)
+[**Try the live Streamlit app**](https://neurosignal-capstone.streamlit.app/) · [**Open the final notebook**](haque_capstone_baseline.ipynb) · [**App code and trained model**](https://github.com/OGProgram/neurosignal-capstone/tree/streamlit-deploy)
 
-## Data and results
+Can blood gene activity help distinguish the Alzheimer’s and control groups in a European study? This project uses [AddNeuroMed laboratory data from NCBI GEO](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE63060). The notebook follows eight steps from collecting and cleaning the data through comparing models and reporting the results.
 
-The source has 329 blood samples and 38,323 probe measurements per sample. The two-group question uses 145 Alzheimer’s samples and 104 controls. It excludes 80 samples labeled mild cognitive impairment. [Study record at NCBI GEO](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE63060)
+## What the model found
 
-Five-fold cross-validation used the 199 training samples. The baseline guessed Alzheimer’s every time, giving it 50.0% balanced accuracy. Logistic regression reached 80.4%, identifying about 80% of the Alzheimer’s group and 81% of controls. These scores describe this study. The 50 reserved samples are set aside for the final evaluation.
+Five-fold validation on 199 training samples compared nine logistic regression settings. The selected 200-probe model achieved 83.3% balanced accuracy in validation and 74.1% on the separate 50-sample final test. It identified 25 of 29 Alzheimer’s samples and flagged 8 of 21 controls. The 100-probe model correctly recognized one more control on that test. These results apply to the study groups. This educational demo is unsuitable for medical decisions.
 
-## Run the notebook
+## Try or reproduce it
 
-Use Python 3.12. From the repository folder, run the following commands in your Python environment.
+- **Use it online.** Select a public sample in the app or choose **Edit a reading**, change a value and press **Predict**. You can use the examples without providing any private information.
+- **Run the notebook.** Use Python 3.12. Install the notebook packages with `python -m pip install -r requirements-notebook.txt`. Start JupyterLab with `python -m jupyterlab`, open the notebook and choose **Restart Kernel and Run All Cells**. Its first run downloads about 63 MB from the public source.
+- **Run the app locally.** [Open the deployment branch](https://github.com/OGProgram/neurosignal-capstone/tree/streamlit-deploy) for `app.py`, the fitted model, the example CSV and local installation instructions.
 
-```bash
-python -m pip install -r requirements.txt
-python -m jupyterlab
-```
-
-Open `haque_capstone_baseline.ipynb` and choose **Kernel → Restart Kernel and Run All Cells**. The first run downloads about 63 MB from NCBI into `data/`. Later runs reuse the file. The notebook ends with an AI-assistance disclosure.
+The earlier course checkpoint is preserved in Git history.
