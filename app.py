@@ -2,6 +2,7 @@
 from pathlib import Path
 
 import joblib
+import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -16,14 +17,16 @@ GEO_URL = "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE63060"
 def load_bundle(file_stamp):
     bundle = joblib.load(MODEL_PATH)
     model = bundle["model"]
-    prep = model.named_steps.get("prepare")
-    if prep is None or "others" not in (prep.transformer_weights or {}):
-        raise ValueError("This app needs the weighted NeuroSignal model from its deployment branch.")
-    groups = {name: len(columns) for name, _, columns in prep.transformers_}
-    if (groups["strong"] + groups["others"] != len(model.feature_names_in_)
-            or groups["strong"] != bundle["full_weight_count"]
-            or prep.transformer_weights["others"] != bundle["probe_multiplier"]):
-        raise ValueError("The saved probe groups and weighting settings do not match the fitted model.")
+    audit = bundle.get("probe_weights")
+    step = model.named_steps.get("weights")
+    if audit is None or step is None:
+        raise ValueError("This release needs the NeuroSignal model with one multiplier per probe.")
+    weights = step.func.args[0]
+    if (list(audit.index) != list(model.feature_names_in_)
+            or not np.array_equal(weights, audit["multiplier"].to_numpy())
+            or not np.isfinite(weights).all() or (weights <= 0).any() or (weights == 1).any()
+            or np.unique(weights).size != len(model.feature_names_in_)):
+        raise ValueError("The fitted probe multipliers and their lookup table do not match.")
     return bundle
 
 
@@ -58,12 +61,12 @@ model = bundle["model"]
 examples = bundle["examples"]
 ranges = bundle["ranges"]
 probes = list(model.feature_names_in_)
-strong_count = bundle["full_weight_count"]
-other_weight = bundle["probe_multiplier"]
-st.write(f"Weighted logistic regression uses all {len(probes):,} gene-activity probes to predict the "
-         "recorded AddNeuroMed study group. "
-         f"It keeps {strong_count:,} probes at full scale and multiplies the other "
-         f"{len(probes)-strong_count:,} standardized readings by {other_weight:g}.")
+audit = bundle["probe_weights"]
+amplified = int((audit["multiplier"] > 1).sum())
+st.write(f"Each of the {len(probes):,} blood gene-activity probes has its own multiplier. "
+         f"The {amplified:,} highest-ranked probes receive weights above 1. "
+         f"The other {len(probes)-amplified:,} receive distinct positive weights below 1. "
+         "The score predicts the recorded AddNeuroMed study group.")
 source = st.radio("Sample source", ["Public examples", "Edit a reading", "Upload a CSV"], horizontal=True)
 
 if source in ("Public examples", "Edit a reading"):
@@ -72,6 +75,17 @@ if source in ("Public examples", "Edit a reading"):
     if source == "Public examples":
         show_prediction(model, sample, bundle["example_labels"][sample_id])
         st.caption("These four public examples were used in training. Higher scores favor the Alzheimer’s study group.")
+        st.subheader("Readings from this sample")
+        ranks_to_show = [1, amplified, amplified + 1, len(probes)]
+        preview = audit.loc[audit["training_rank"].isin(ranks_to_show), ["training_rank", "multiplier"]].sort_values("training_rank")
+        preview = preview.assign(reading=sample.iloc[0].reindex(preview.index))
+        st.dataframe(preview.reset_index()[["probe_id", "reading", "training_rank", "multiplier"]],
+                     hide_index=True, width="stretch", column_config={
+                         "probe_id": "Probe ID", "training_rank": "Training rank",
+                         "reading": st.column_config.NumberColumn("Measured reading", format="%.6f"),
+                         "multiplier": st.column_config.NumberColumn("Probe multiplier", format="%.10f"),
+                     })
+        st.caption(f"These four readings illustrate the weights. The prediction uses all {len(probes):,} readings.")
     else:
         st.write(f"Change one reading for {sample_id}. The other {len(probes)-1:,} readings keep their study values.")
         search = st.text_input("Find a probe by ID", placeholder="For example, ILMN_1652073").strip().upper()
@@ -85,6 +99,8 @@ if source in ("Public examples", "Edit a reading"):
             low, high = float(ranges.at[probe, "low"]), float(ranges.at[probe, "high"])
             original = float(sample.at[sample_id, probe])
             st.caption(f"Original reading {original:.6f}. Observed training range {low:.6f} to {high:.6f}.")
+            st.caption(f"Training rank {int(audit.at[probe,'training_rank']):,} of {len(probes):,}. "
+                       f"Probe multiplier {audit.at[probe,'multiplier']:.10f}.")
             if low < high:
                 with st.form(f"edit-{sample_id}-{probe}"):
                     value = st.number_input("Normalized gene activity", min_value=low, max_value=high,
@@ -101,9 +117,15 @@ if source in ("Public examples", "Edit a reading"):
         else:
             st.info("Enter all or part of an ILMN probe ID from the full-panel CSV.")
 else:
-    st.write(f"Use one row per public research sample. Include all {len(probes):,} ILMN probe columns "
-             "from the full-panel CSV, with numeric readings on the study’s normalized scale. "
-             "An optional sample_id names each row. You can upload either download below directly.")
+    st.write(f"Upload a compatible research dataset with all {len(probes):,} ILMN probe IDs. "
+             "Use normalized whole-blood microarray readings on the same scale as GSE63060. "
+             "A different study may have different prediction accuracy.")
+    st.markdown("- **One sample per row** — name the measurement columns with probe IDs. An optional "
+                "`sample_id` column names the samples.\n"
+                "- **One probe per row** — name the first column `probe_id` or `ID_REF` and use sample IDs "
+                "for the remaining column headers. Extra probes are ignored in either layout.")
+    st.caption("The sample downloads below show both layouts. Raw RNA-seq counts and gene symbols alone "
+               "are incompatible with this model.")
     st.caption("Use public research examples or de-identified study data. Do not upload patient records.")
     uploaded = st.file_uploader("Choose a CSV of probe measurements", type=["csv"])
     if uploaded is not None:
@@ -119,6 +141,7 @@ else:
         except ValueError as exc:
             st.error(str(exc))
         else:
+            st.caption(f"Matched all {len(probes):,} required probes for {len(readings):,} sample(s) by ID.")
             flagged = int(outside.any(axis=1).sum())
             if flagged:
                 st.warning(f"{flagged} sample(s) have readings outside the training ranges. Interpret those scores with care.")
@@ -135,18 +158,22 @@ st.download_button("Download example CSV", MODEL_PATH.with_name("example_samples
                    file_name="example_samples.csv", mime="text/csv", on_click="ignore")
 st.download_button("Download two held-out samples", MODEL_PATH.with_name("heldout_samples.csv").read_bytes(),
                    file_name="heldout_samples.csv", mime="text/csv", on_click="ignore")
+st.download_button("Download probe-row example CSV", MODEL_PATH.with_name("heldout_by_probe.csv").read_bytes(),
+                   file_name="heldout_by_probe.csv", mime="text/csv", on_click="ignore")
 with st.expander("How the model was tested"):
     cv = pd.DataFrame(bundle["cv_results"])
     test = pd.DataFrame(bundle["test_results"])
     name = bundle["model_name"]
-    original = "Original full-panel logistic"
+    prior = bundle["prior_model_name"]
     st.write(f"The {bundle['training_count']} training people were split into {bundle['outer_folds']} folds "
              f"in each of {bundle['cv_rounds']} rounds. In each round, {bundle['inner_folds']} inner folds "
-             f"tested {bundle['logistic_settings']} combinations of probe weighting and regularization. "
-             f"The fitted app model uses C={bundle['C']:g} and a {bundle['decision_threshold']:.2f} cutoff.")
-    st.write(f"Weighting raised validation balanced accuracy from {cv.at['Balanced accuracy', original]:.1%} "
-             f"to {cv.at['Balanced accuracy', name]:.1%}. On the {bundle['test_count']} previously held-out "
-             f"samples, the weighted model reached {test.at['Balanced accuracy', name]:.1%} balanced accuracy. "
+             f"tested {bundle['logistic_settings']} combinations of curve steepness and regularization for the new model. "
+             f"The fitted model uses curve steepness {bundle['curve_power']:g}, C={bundle['C']:g} "
+             f"and a {bundle['decision_threshold']:.2f} cutoff.")
+    st.write(f"Validation balanced accuracy was {cv.at['Balanced accuracy', prior]:.1%} with the previous "
+             f"two-level weights and {cv.at['Balanced accuracy', name]:.1%} with individual weights. "
+             f"On the {bundle['test_count']} previously held-out samples, the respective balanced accuracies "
+             f"were {test.at['Balanced accuracy', prior]:.1%} and {test.at['Balanced accuracy', name]:.1%}. "
              "These samples come from the same study and were also used to report earlier models.")
     st.write("Balanced accuracy gives the two groups equal weight. AD precision counts correct AD "
              "predictions among all AD predictions. AD recall counts how many actual AD samples the model found.")
@@ -156,5 +183,7 @@ with st.expander("How the model was tested"):
         st.dataframe(table.rename_axis("Measure").reset_index(), hide_index=True, width="stretch",
                      column_config={col: st.column_config.NumberColumn(format="%.3f") for col in table})
     st.markdown(f"[Original study and data at NCBI GEO]({GEO_URL})")
+st.download_button("Download all probe weights", MODEL_PATH.with_name("probe_weights.csv").read_bytes(),
+                   file_name="probe_weights.csv", mime="text/csv", on_click="ignore")
 
 st.caption("AI was used for generating code however the code was reviewed by me.")
