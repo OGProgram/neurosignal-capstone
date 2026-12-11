@@ -14,7 +14,17 @@ GEO_URL = "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE63060"
 
 @st.cache_resource
 def load_bundle(file_stamp):
-    return joblib.load(MODEL_PATH)
+    bundle = joblib.load(MODEL_PATH)
+    model = bundle["model"]
+    prep = model.named_steps.get("prepare")
+    if prep is None or "others" not in (prep.transformer_weights or {}):
+        raise ValueError("This app needs the weighted NeuroSignal model from its deployment branch.")
+    groups = {name: len(columns) for name, _, columns in prep.transformers_}
+    if (groups["strong"] + groups["others"] != len(model.feature_names_in_)
+            or groups["strong"] != bundle["full_weight_count"]
+            or prep.transformer_weights["others"] != bundle["probe_multiplier"]):
+        raise ValueError("The saved probe groups and weighting settings do not match the fitted model.")
+    return bundle
 
 
 def show_prediction(model, row, recorded=None):
@@ -40,13 +50,20 @@ try:
 except FileNotFoundError:
     st.error("The trained model is missing. Put neurosignal_model.joblib beside app.py and restart.")
     st.stop()
+except ValueError as exc:
+    st.error(str(exc))
+    st.stop()
 
 model = bundle["model"]
 examples = bundle["examples"]
 ranges = bundle["ranges"]
 probes = list(model.feature_names_in_)
-st.write(f"This model uses all {len(probes):,} gene-activity probes in the AddNeuroMed blood dataset "
-         "to predict the recorded Alzheimer’s or control group.")
+strong_count = bundle["full_weight_count"]
+other_weight = bundle["probe_multiplier"]
+st.write(f"Weighted logistic regression uses all {len(probes):,} gene-activity probes to predict the "
+         "recorded AddNeuroMed study group. "
+         f"It keeps {strong_count:,} probes at full scale and multiplies the other "
+         f"{len(probes)-strong_count:,} standardized readings by {other_weight:g}.")
 source = st.radio("Sample source", ["Public examples", "Edit a reading", "Upload a CSV"], horizontal=True)
 
 if source in ("Public examples", "Edit a reading"):
@@ -121,13 +138,20 @@ st.download_button("Download two held-out samples", MODEL_PATH.with_name("heldou
 with st.expander("How the model was tested"):
     cv = pd.DataFrame(bundle["cv_results"])
     test = pd.DataFrame(bundle["test_results"])
-    st.write(f"Five-fold validation on {bundle['training_count']} training samples compared "
-             f"{bundle['logistic_settings']} regularization settings for all {len(probes):,} probes. "
-             f"The app uses C={bundle['C']:g}. The tables compare it with the previous 200-probe model, "
-             f"the baseline, and two tree methods on the same {bundle['test_count']} held-out samples.")
+    name = bundle["model_name"]
+    original = "Original full-panel logistic"
+    st.write(f"The {bundle['training_count']} training people were split into {bundle['outer_folds']} folds "
+             f"in each of {bundle['cv_rounds']} rounds. In each round, {bundle['inner_folds']} inner folds "
+             f"tested {bundle['logistic_settings']} combinations of probe weighting and regularization. "
+             f"The fitted app model uses C={bundle['C']:g} and a {bundle['decision_threshold']:.2f} cutoff.")
+    st.write(f"Weighting raised validation balanced accuracy from {cv.at['Balanced accuracy', original]:.1%} "
+             f"to {cv.at['Balanced accuracy', name]:.1%}. On the {bundle['test_count']} previously held-out "
+             f"samples, the weighted model reached {test.at['Balanced accuracy', name]:.1%} balanced accuracy. "
+             "These samples come from the same study and were also used to report earlier models.")
     st.write("Balanced accuracy gives the two groups equal weight. AD precision counts correct AD "
              "predictions among all AD predictions. AD recall counts how many actual AD samples the model found.")
-    for label, table in (("Five-fold validation", cv), ("Final test", test)):
+    for label, table in (("Repeated validation on the training participants", cv),
+                         ("Previously reported held-out group", test)):
         st.markdown(f"**{label}**")
         st.dataframe(table.rename_axis("Measure").reset_index(), hide_index=True, width="stretch",
                      column_config={col: st.column_config.NumberColumn(format="%.3f") for col in table})

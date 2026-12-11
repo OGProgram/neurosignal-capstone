@@ -2,16 +2,18 @@
 
 **Mohammed Haque · CS 383 Data Science and Machine Learning · York College**
 
-NeuroSignal combines 38,323 whole-blood gene-activity measurements to predict which AddNeuroMed study group a sample resembles. Each input is a normalized reading for one named ILMN probe. The fitted pipeline stores the scaler and one logistic regression coefficient for each input. Educational project. Do not use predictions for medical, legal, financial, employment, or public-safety decisions. [Original GEO study](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE63060)
+[Open the live Streamlit app](https://neurosignal-capstone.streamlit.app/) · [Open the eight-step notebook](haque_capstone_baseline.ipynb)
 
-[Launch the Streamlit app](https://neurosignal-capstone.streamlit.app/) · [Open the notebook](haque_capstone_baseline.ipynb)
+NeuroSignal uses all **38,323 blood gene-activity probes** from the AddNeuroMed study to predict its recorded Alzheimer’s disease (AD) or control group. The live logistic regression keeps 200 standardized probes at full scale and multiplies the remaining 38,123 by 0.05 before fitting their coefficients. The final regularization setting is C = 1. [Original dataset at NCBI GEO](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE63060)
+
+Educational project. Do not use these predictions for medical, legal, financial, employment, or public-safety decisions.
 
 ## Use the app
 
-- **Public examples** shows four training samples to demonstrate the interface. GSM1539119 displays a score of 0.013, and GSM1539187 displays 0.937.
-- **Edit a reading** lets you search any of the 38,323 probe IDs by typing part of its name. Change one value within that probe’s observed training range and press **Predict**. The app displays the original and edited scores to six decimal places.
-- **Upload a CSV** accepts one sample per row with all 38,323 numeric probe readings on the GEO study scale. The app matches columns by name and accepts an optional unique `sample_id`. It reports missing columns and flags values outside the training ranges. Use the full-width CSV directly to retain all columns.
-- **Download two held-out samples** gives you a ready-to-upload file. The full model scores GSM1539120 at 0.035 (control) and GSM1539186 at 0.678 (AD). Their recorded study groups are control and AD. [Held-out CSV](heldout_samples.csv) · [Four training samples](example_samples.csv)
+- **Public examples** scores four training samples. GSM1539119 displays 0.006 (control) and GSM1539187 displays 0.994 (AD).
+- **Edit a reading** lets you search any probe ID, enter a value inside its training range and press **Predict**. The original and edited scores are shown to six decimal places.
+- **Upload a CSV** takes a row per sample and all 38,323 numeric probe columns. The app matches each probe by its name. A supplied `sample_id` must be unique.
+- **Download two held-out samples** provides a ready-to-upload CSV. GSM1539120 scores 0.006 (control). GSM1539186 scores 0.263 and is also predicted control. The second sample’s recorded study group is AD, so it demonstrates a false negative. [Held-out samples](heldout_samples.csv) · [Training examples](example_samples.csv)
 
 ## Run locally on Windows
 
@@ -27,19 +29,20 @@ Open the local address printed by Streamlit. On macOS or Linux, use `python3.12 
 
 ## Repeat the analysis
 
-Install `requirements-notebook.txt`, open the notebook in JupyterLab and choose **Kernel → Restart Kernel and Run All Cells**. The final cell writes `neurosignal_model.joblib`, `example_samples.csv` and `heldout_samples.csv`. It reloads the saved pipeline and compares its predictions with the notebook scores on all 50 held-out samples.
+Install the packages in `requirements-notebook.txt` and run the notebook top to bottom. Its final code cell saves `neurosignal_model.joblib`, `example_samples.csv` and `heldout_samples.csv`. The notebook reloads the fitted model and checks all 50 held-out scores.
 
-The dataset contains 329 blood samples and 38,323 probes. The recorded Alzheimer’s and control groups supply 249 samples. The split reserves 199 for training and 50 for evaluation. The notebook tests six L2 penalty settings across the same five stratified training folds. The all-probe logistic model selected C = 0.001. It has 38,323 nonzero probe coefficients.
+The notebook fits the model on 199 training participants. Inside each learning fold it reranks the probes and tests three multipliers and five regularization settings. Each setting is chosen in three inner folds and evaluated in an outer fold. The two rounds of five outer folds use the same participants. Step 7 reports that comparison. Step 8 scores the frozen models on the original 50 held-out participants.
 
-| Measure | Earlier 200-probe logistic | All 38,323 probes |
-| --- | ---: | ---: |
-| Five-fold balanced accuracy | 83.3% | 71.8% |
-| Held-out balanced accuracy | 74.1% | 66.9% |
-| Held-out AD precision | 75.8% | 69.4% |
-| Held-out AD recall | 86.2% | 86.2% |
-| Held-out control recall | 61.9% | 47.6% |
-| Held-out RMSE on AD scores | 0.435 | 0.382 |
+| Measure | 200-probe reference | Original full-panel logistic | Weighted full-panel logistic |
+| --- | ---: | ---: | ---: |
+| Repeated validation balanced accuracy | 81.9% | 74.2% | 82.0% |
+| Repeated validation AD precision | 86.5% | 76.9% | 86.4% |
+| Repeated validation AD recall | 82.4% | 84.6% | 82.8% |
+| Held-out balanced accuracy | 74.1% | 66.9% | 75.1% |
+| Held-out AD precision | 75.8% | 69.4% | 75.0% |
+| Held-out AD recall | 86.2% | 86.2% | 93.1% |
+| Held-out score RMSE | 0.435 | 0.382 | 0.404 |
 
-The two logistic models each found 25 of 29 AD samples. At the 0.50 cutoff, the earlier model flagged 8 of 21 controls and the full-panel model flagged 11. The full-panel model scored 100% balanced accuracy on its fold training rows and 71.8% on validation, suggesting overfitting. The comparison reuses the original study’s 50 held-out samples. An independent cohort would help assess generalization.
+At the 0.50 cutoff, the weighted model found 27 of 29 recorded AD samples and 12 of 21 controls. It flagged 9 controls and missed 2 AD samples. The original 50 evaluation samples were also used in prior reports. An independent cohort would test transfer to new people.
 
 AI was used for generating code however the code was reviewed by me.
