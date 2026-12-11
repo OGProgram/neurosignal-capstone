@@ -1,48 +1,45 @@
 # NeuroSignal
 
-**Mohammed Haque · CS 383 Data Science and Machine Learning · York College**  
-[**Open the live NeuroSignal app**](https://neurosignal-capstone.streamlit.app/) · [View the final notebook](haque_capstone_baseline.ipynb)
+**Mohammed Haque · CS 383 Data Science and Machine Learning · York College**
 
-NeuroSignal classifies a research blood sample into one of the AddNeuroMed study’s recorded groups, Alzheimer’s disease (AD) or control. The inputs are the normalized activities of 200 laboratory probes. The app loads the saved classifier and its scaler at startup. Educational project. Do not use these results for medical decisions. [Original public data at NCBI GEO](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE63060)
+NeuroSignal combines 38,323 whole-blood gene-activity measurements to predict which AddNeuroMed study group a sample resembles. Each input is a normalized reading for one named ILMN probe. The fitted pipeline stores the scaler and one logistic regression coefficient for each input. Educational project. Do not use predictions for medical, legal, financial, employment, or public-safety decisions. [Original GEO study](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE63060)
 
-## Try the model
+[Launch the Streamlit app](https://neurosignal-capstone.streamlit.app/) · [Open the notebook](haque_capstone_baseline.ipynb)
 
-- **Public examples** opens with a real prediction. Sample **GSM1539119** should show **Control** and an AD-class score of **0.021**. Sample **GSM1539187** should show **Alzheimer’s** and **0.997**. These examples come from training and demonstrate how the software works.
-- **Edit a reading** lets you choose a public sample and a laboratory probe, enter a normalized value in the training range and press **Predict**. The other 199 readings come from the selected sample.
-- **Upload a CSV** lets you set every input for one or more samples. Download the example to get the required probe names. Give each row 200 finite numbers on the GSE63060 scale. An optional unique sample_id names the row. The app accepts reordered columns, warns about readings outside the observed training ranges and explains invalid input. **Download predictions** saves the results.
+## Use the app
 
-## Run the app on Windows
+- **Public examples** shows four training samples to demonstrate the interface. GSM1539119 displays a score of 0.013, and GSM1539187 displays 0.937.
+- **Edit a reading** lets you search any of the 38,323 probe IDs by typing part of its name. Change one value within that probe’s observed training range and press **Predict**. The app displays the original and edited scores to six decimal places.
+- **Upload a CSV** accepts one sample per row with all 38,323 numeric probe readings on the GEO study scale. The app matches columns by name and accepts an optional unique `sample_id`. It reports missing columns and flags values outside the training ranges. Use the full-width CSV directly to retain all columns.
+- **Download two held-out samples** gives you a ready-to-upload file. The full model scores GSM1539120 at 0.035 (control) and GSM1539186 at 0.678 (AD). Their recorded study groups are control and AD. [Held-out CSV](heldout_samples.csv) · [Four training samples](example_samples.csv)
 
-Extract the package. Open PowerShell in the folder containing app.py and run these commands with Python 3.12 installed.
+## Run locally on Windows
 
-    py -3.12 -m venv .venv
-    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-    .\.venv\Scripts\python.exe -m streamlit run app.py
+From this branch’s project folder in PowerShell, run the following commands with Python 3.12 installed.
 
-Open the local address printed in the terminal. On macOS or Linux, create the environment with python3.12 and use .venv/bin/python to install the requirements and run Streamlit.
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
 
-## Deployment
+Open the local address printed by Streamlit. On macOS or Linux, use `python3.12 -m venv .venv` and `.venv/bin/python` for the installation and launch commands. Streamlit Community Cloud uses this branch, `streamlit-deploy`, with `app.py` as its entry point. [Streamlit deployment documentation](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)
 
-Streamlit Community Cloud serves the app from the **streamlit-deploy** branch of **OGProgram/neurosignal-capstone**. The entry point is **app.py** and the runtime is **Python 3.12**. The app loads the fitted model and its preprocessing. You can try the public examples without signing in. [Official Streamlit deployment guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)
+## Repeat the analysis
 
-## Reproduce the eight-step notebook
+Install `requirements-notebook.txt`, open the notebook in JupyterLab and choose **Kernel → Restart Kernel and Run All Cells**. The final cell writes `neurosignal_model.joblib`, `example_samples.csv` and `heldout_samples.csv`. It reloads the saved pipeline and compares its predictions with the notebook scores on all 50 held-out samples.
 
-From the project folder, install the notebook requirements and start JupyterLab.
+The dataset contains 329 blood samples and 38,323 probes. The recorded Alzheimer’s and control groups supply 249 samples. The split reserves 199 for training and 50 for evaluation. The notebook tests six L2 penalty settings across the same five stratified training folds. The all-probe logistic model selected C = 0.001. It has 38,323 nonzero probe coefficients.
 
-    .\.venv\Scripts\python.exe -m pip install -r requirements-notebook.txt
-    .\.venv\Scripts\python.exe -m jupyterlab
+| Measure | Earlier 200-probe logistic | All 38,323 probes |
+| --- | ---: | ---: |
+| Five-fold balanced accuracy | 83.3% | 71.8% |
+| Held-out balanced accuracy | 74.1% | 66.9% |
+| Held-out AD precision | 75.8% | 69.4% |
+| Held-out AD recall | 86.2% | 86.2% |
+| Held-out control recall | 61.9% | 47.6% |
+| Held-out RMSE on AD scores | 0.435 | 0.382 |
 
-Open **haque_capstone_baseline.ipynb** and choose **Kernel → Restart Kernel and Run All Cells**. The first run downloads the public GEO file and verifies its checksum. A repeat run uses that file in the data folder. The last code cell exports the fitted model and example CSV, so there is no separate training script to run.
-
-The study file has 329 blood samples and 38,323 probes. The binary question uses 249 samples. Five-fold validation on the 199 training rows compared 25, 100 and 200 probes at each of C = 0.01, 0.1 and 1.0. Each fold selected its own probes. The highest mean balanced accuracy was 83.3% with 200 probes and C = 1.0, compared with 80.4% for the initial 100-probe model and 50.0% for always predicting AD. All settings were fixed before the separate 50-sample evaluation.
-
-| Final test measure | Majority baseline | Initial logistic | Selected logistic |
-| --- | ---: | ---: | ---: |
-| Balanced accuracy | 50.0% | 76.4% | 74.1% |
-| AD precision | 58.0% | 78.1% | 75.8% |
-| AD recall | 100.0% | 86.2% | 86.2% |
-| Control recall | 0.0% | 66.7% | 61.9% |
-
-The selected model found 25 of 29 AD samples and flagged 8 of 21 controls. Each logistic model identified 25 AD samples. The initial model correctly recognized one additional control. These results concern one European study measured and processed together. Independent validation is needed before applying the approach to a different population.
+The two logistic models each found 25 of 29 AD samples. At the 0.50 cutoff, the earlier model flagged 8 of 21 controls and the full-panel model flagged 11. The full-panel model scored 100% balanced accuracy on its fold training rows and 71.8% on validation, suggesting overfitting. The comparison reuses the original study’s 50 held-out samples. An independent cohort would help assess generalization.
 
 AI was used for generating code however the code was reviewed by me.

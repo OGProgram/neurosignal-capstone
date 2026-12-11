@@ -13,7 +13,7 @@ GEO_URL = "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE63060"
 
 
 @st.cache_resource
-def load_bundle():
+def load_bundle(file_stamp):
     return joblib.load(MODEL_PATH)
 
 
@@ -28,15 +28,15 @@ def show_prediction(model, row, recorded=None):
             actual.metric("Recorded study group", GROUP_NAMES[recorded])
         score = float(result["ad_score"])
         st.progress(score, text=f"Alzheimer’s-class score  ·  {score:.3f} of 1")
+    return score
 
 
 st.title("NeuroSignal")
-st.write("Which study group does a blood sample resemble? This model compares gene activity in "
-         "whole blood from the Alzheimer’s and control groups of the AddNeuroMed study.")
 st.caption("Educational project. Do not use these predictions for diagnosis or other medical, legal, "
            "financial, employment, or public-safety decisions.")
 try:
-    bundle = load_bundle()
+    stamp = MODEL_PATH.stat()
+    bundle = load_bundle((stamp.st_size, stamp.st_mtime_ns))
 except FileNotFoundError:
     st.error("The trained model is missing. Put neurosignal_model.joblib beside app.py and restart.")
     st.stop()
@@ -45,6 +45,8 @@ model = bundle["model"]
 examples = bundle["examples"]
 ranges = bundle["ranges"]
 probes = list(model.feature_names_in_)
+st.write(f"This model uses all {len(probes):,} gene-activity probes in the AddNeuroMed blood dataset "
+         "to predict the recorded Alzheimer’s or control group.")
 source = st.radio("Sample source", ["Public examples", "Edit a reading", "Upload a CSV"], horizontal=True)
 
 if source in ("Public examples", "Edit a reading"):
@@ -54,24 +56,37 @@ if source in ("Public examples", "Edit a reading"):
         show_prediction(model, sample, bundle["example_labels"][sample_id])
         st.caption("These four public examples were used in training. Higher scores favor the Alzheimer’s study group.")
     else:
-        st.write(f"Start with {sample_id} and change one of its {len(probes)} measured readings. "
-                 "A probe measures gene activity. The other readings keep their original values.")
-        probe = st.selectbox("Laboratory probe to edit", probes)
-        low, high = float(ranges.at[probe, "low"]), float(ranges.at[probe, "high"])
-        original = float(sample.at[sample_id, probe])
-        st.caption(f"Original reading {original:.4f}. Observed training range {low:.4f} to {high:.4f}.")
-        with st.form(f"edit-{sample_id}-{probe}"):
-            value = st.number_input("Normalized gene activity", min_value=low, max_value=high,
-                                    value=original, step=0.01, format="%.6f")
-            submitted = st.form_submit_button("Predict")
-        if submitted:
-            sample.at[sample_id, probe] = value
-            show_prediction(model, sample)
-            st.caption("This edited example shows the model’s response to the entered value.")
+        st.write(f"Change one reading for {sample_id}. The other {len(probes)-1:,} readings keep their study values.")
+        search = st.text_input("Find a probe by ID", placeholder="For example, ILMN_1652073").strip().upper()
+        matches = [probe for probe in probes if search in probe]
+        choices = matches[:50]
+        if not search and "ILMN_1652073" in ranges.index:
+            choices = ["ILMN_1652073"] + [p for p in choices if p != "ILMN_1652073"][:49]
+        if choices:
+            st.caption(f"Showing {len(choices)} of {len(matches):,} matches. Enter more of the ID to narrow the list.")
+            probe = st.selectbox("Laboratory probe to edit", choices)
+            low, high = float(ranges.at[probe, "low"]), float(ranges.at[probe, "high"])
+            original = float(sample.at[sample_id, probe])
+            st.caption(f"Original reading {original:.6f}. Observed training range {low:.6f} to {high:.6f}.")
+            if low < high:
+                with st.form(f"edit-{sample_id}-{probe}"):
+                    value = st.number_input("Normalized gene activity", min_value=low, max_value=high,
+                                            value=original, step=0.01, format="%.6f")
+                    submitted = st.form_submit_button("Predict")
+                if submitted:
+                    original_score = float(predict_samples(model, sample).iloc[0]["ad_score"])
+                    sample.at[sample_id, probe] = value
+                    edited_score = show_prediction(model, sample)
+                    st.caption(f"Original score {original_score:.6f}. Edited score {edited_score:.6f}. "
+                               f"Change {edited_score-original_score:+.6f}.")
+            else:
+                st.info("This probe had the same reading in every training sample.")
+        else:
+            st.info("Enter all or part of an ILMN probe ID from the full-panel CSV.")
 else:
-    st.write(f"Use one row per public research sample. Include the {len(probes)} probe columns from "
-             "the example CSV, with numeric gene activity on the study’s normalized measurement scale. "
-             "The ILMN headers are laboratory probe IDs. An optional sample_id names each row.")
+    st.write(f"Use one row per public research sample. Include all {len(probes):,} ILMN probe columns "
+             "from the full-panel CSV, with numeric readings on the study’s normalized scale. "
+             "An optional sample_id names each row. You can upload either download below directly.")
     st.caption("Use public research examples or de-identified study data. Do not upload patient records.")
     uploaded = st.file_uploader("Choose a CSV of probe measurements", type=["csv"])
     if uploaded is not None:
@@ -99,14 +114,17 @@ else:
             st.download_button("Download predictions", prediction_csv(results),
                                file_name="neurosignal_predictions.csv", mime="text/csv", on_click="ignore")
 
-st.download_button("Download example CSV", examples.to_csv(), file_name="example_samples.csv",
-                   mime="text/csv", on_click="ignore")
+st.download_button("Download example CSV", MODEL_PATH.with_name("example_samples.csv").read_bytes(),
+                   file_name="example_samples.csv", mime="text/csv", on_click="ignore")
+st.download_button("Download two held-out samples", MODEL_PATH.with_name("heldout_samples.csv").read_bytes(),
+                   file_name="heldout_samples.csv", mime="text/csv", on_click="ignore")
 with st.expander("How the model was tested"):
     cv = pd.DataFrame(bundle["cv_results"])
     test = pd.DataFrame(bundle["test_results"])
-    st.write(f"Five-fold validation on {bundle['training_count']} training samples compared nine settings. "
-             f"The selected logistic regression uses {len(probes)} probes and C={bundle['C']:g}. "
-             f"The final test used {bundle['test_count']} separate samples after the settings were fixed.")
+    st.write(f"Five-fold validation on {bundle['training_count']} training samples compared "
+             f"{bundle['logistic_settings']} regularization settings for all {len(probes):,} probes. "
+             f"The app uses C={bundle['C']:g}. The tables compare it with the previous 200-probe model, "
+             f"the baseline, and two tree methods on the same {bundle['test_count']} held-out samples.")
     st.write("Balanced accuracy gives the two groups equal weight. AD precision counts correct AD "
              "predictions among all AD predictions. AD recall counts how many actual AD samples the model found.")
     for label, table in (("Five-fold validation", cv), ("Final test", test)):

@@ -32,8 +32,8 @@ def _read_rows(reader, probe_names):
     missing = [name for name in probe_names if name not in columns]
     if missing:
         preview = ", ".join(missing[:3])
-        raise ValueError(f"Missing {len(missing)} required probe column(s), including {preview}. "
-                         "Use the headers in the example CSV.")
+        raise ValueError(f"Missing {len(missing):,} of {len(probe_names):,} required probe columns, "
+                         f"including {preview}. Use the full-panel example CSV or the held-out sample CSV.")
 
     positions = [columns[name] for name in probe_names]
     id_position = columns.get("sample_id")
@@ -60,7 +60,8 @@ def _read_rows(reader, probe_names):
     if not samples:
         raise ValueError("Add at least one row of measurements below the column names.")
 
-    return pd.DataFrame.from_dict(samples, orient="index", columns=probe_names).rename_axis("sample_id")
+    return pd.DataFrame(np.stack(list(samples.values())), index=list(samples),
+                        columns=probe_names).rename_axis("sample_id")
 
 
 def predict_samples(model, measurements):
@@ -69,8 +70,11 @@ def predict_samples(model, measurements):
     ad_position = list(model.classes_).index(1)
     try:
         with np.errstate(over="raise", invalid="raise"):
-            labels = model.predict(readings)
-            scores = model.predict_proba(readings)[:, ad_position]
+            probabilities = model.predict_proba(readings)
+            if not np.isfinite(probabilities).all():
+                raise ValueError("The model could not produce a finite score. Check the probe readings.")
+            labels = model.classes_[probabilities.argmax(axis=1)]
+            scores = probabilities[:, ad_position]
     except FloatingPointError as exc:
         raise ValueError("A measurement is too large to score. Check the normalized probe values.") from exc
     return pd.DataFrame({
