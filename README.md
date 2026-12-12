@@ -8,6 +8,12 @@ The classifier predicts the recorded Alzheimer’s disease (AD) or control group
 
 Educational project. Do not use these predictions for medical, legal, financial, employment, or public-safety decisions.
 
+## Published model and independent study
+
+The public demo uses one fitted classifier, the original logistic regression with a distinct positive weight for each of its 38,323 probes. On 451 samples in a separate study it found 105 of 203 recorded Alzheimer’s cases and correctly recognized 109 of 248 controls. Balanced accuracy was 47.8%, AD precision was 43.0% and AD recall was 51.7%. The study supplied 32,695 matching probes. Missing measurements received their training means for this research comparison. The public uploader requires the complete panel.
+
+Steps 7 and 8 of the notebook document the cross-study tuning experiment, its independent results and the reason for keeping the original model. [Notebook](haque_capstone_baseline.ipynb) · [Independent data at NCBI GEO](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE140829)
+
 ## Try the live demo
 
 - **Public examples** opens with GSM1539119. Its score is 0.002. Choose GSM1539187 for a second example at 0.996. The screen shows the recorded group, predicted group and four actual readings with their weights. Every prediction uses the full panel.
@@ -48,6 +54,6 @@ Step 8 uses the same 50 previously held-out people reported in earlier versions.
 
 ## Reproduce the model
 
-Install `requirements-notebook.txt` and run all notebook cells. The notebook saves the trained pipeline in `neurosignal_model.joblib`, the full lookup in `probe_weights.csv`, four public training examples and two held-out samples in both CSV orientations. Every weight in the lookup appears alongside its fitted logistic coefficient. Their product is the change in model log-odds for a one-standard-deviation increase in that reading, with the other readings fixed.
+Install `requirements-notebook.txt` and run all notebook cells. The first full run downloads about 380 MB. The notebook saves the trained pipeline in `neurosignal_model.joblib`, the full lookup in `probe_weights.csv`, four public training examples and two held-out samples in both CSV orientations. Every weight in the lookup appears alongside its fitted logistic coefficient. Their product is the change in model log-odds for a one-standard-deviation increase in that reading, with the other readings fixed.
 
 AI was used for generating code however the code was reviewed by me.

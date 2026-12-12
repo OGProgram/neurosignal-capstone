@@ -1,4 +1,5 @@
 -r requirements.txt
+scipy==1.17.0
 matplotlib==3.10.8
 threadpoolctl>=3.5,<4
 nbformat>=5.10,<6

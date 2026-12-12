@@ -161,6 +161,16 @@ st.download_button("Download two held-out samples", MODEL_PATH.with_name("heldou
 st.download_button("Download probe-row example CSV", MODEL_PATH.with_name("heldout_by_probe.csv").read_bytes(),
                    file_name="heldout_by_probe.csv", mime="text/csv", on_click="ignore")
 with st.expander("How the model was tested"):
+    st.markdown("**Independent blood study**")
+    st.write("On 451 UCLA study samples, this model found 105 of 203 recorded Alzheimer’s cases "
+             "and correctly recognized 109 of 248 controls. AD precision was 43.0%, AD recall was "
+             "51.7% and balanced accuracy was 47.8%.")
+    st.write("The laboratory supplied 32,695 of the required probes on a different array. In the "
+             "notebook comparison, the 5,628 unavailable readings received their training means. "
+             "The public uploader requires all 38,323 measured readings.")
+    st.markdown("[Independent dataset at NCBI GEO](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE140829) · "
+                "[Methods and model comparison](https://github.com/OGProgram/neurosignal-capstone/blob/main/haque_capstone_baseline.ipynb)")
+    st.markdown("**Original study results**")
     cv = pd.DataFrame(bundle["cv_results"])
     test = pd.DataFrame(bundle["test_results"])
     name = bundle["model_name"]
